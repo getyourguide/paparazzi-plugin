@@ -6,9 +6,11 @@ import com.intellij.openapi.application.ReadAction
 import com.intellij.openapi.editor.CaretModel
 import com.intellij.openapi.fileEditor.FileEditor
 import com.intellij.openapi.fileEditor.TextEditor
+import com.intellij.openapi.module.Module
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.modules
 import com.intellij.openapi.project.rootManager
+import com.intellij.openapi.roots.ProjectFileIndex
 import com.intellij.openapi.util.io.FileUtil
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.VirtualFile
@@ -18,8 +20,6 @@ import com.intellij.psi.PsiClassOwner
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiManager
 import com.intellij.util.concurrency.AppExecutorUtil
-import org.jetbrains.kotlin.idea.util.projectStructure.getModule
-import org.jetbrains.kotlin.idea.util.projectStructure.getModuleDir
 import org.jetbrains.kotlin.psi.psiUtil.parents
 import org.jetbrains.uast.UClass
 import org.jetbrains.uast.UFile
@@ -128,12 +128,17 @@ private fun VirtualFile.snapshotName(qualifiedTestName: String): String {
     return nameWithoutExtension.substringAfter(qualifiedTestName + "_")
 }
 
+private fun Project.moduleForFile(file: VirtualFile): Module? {
+    if (isDefault) return null
+    return ProjectFileIndex.getInstance(this).getModuleForFile(file)
+}
+
 private fun Project.recordedSnapshots(file: VirtualFile): List<VirtualFile> {
     val modulePath = modulePath(file)
     return if (modulePath != null) {
         LocalFileSystem.getInstance().findFileByPath(modulePath)?.findChild("src")?.findChild("test")
     } else {
-        file.getModule(this)?.rootManager?.contentRoots?.find { it.name == "test" }
+        moduleForFile(file)?.rootManager?.contentRoots?.find { it.name == "test" }
     }?.findChild("snapshots")?.findChild("images")?.children?.toList() ?: emptyList()
 }
 
